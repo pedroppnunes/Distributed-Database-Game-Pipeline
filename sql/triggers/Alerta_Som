@@ -1,0 +1,35 @@
+DELIMITER $$
+
+CREATE TRIGGER Alerta_Som
+AFTER INSERT ON Som
+FOR EACH ROW
+BEGIN
+    DECLARE v_limite DECIMAL(6,2);
+    DECLARE v_alerta INT;
+    DECLARE v_corredores INT;
+
+    SELECT (sm.NormalNoise + sm.NoiseVarToleration - cj.alerta_som)
+    INTO v_limite
+    FROM Simulacao s
+    JOIN SetupMaze sm ON sm.IDSimulacao = s.IDSimulacao
+    JOIN ConfigJogo cj ON cj.IDSimulacao = s.IDSimulacao
+    WHERE s.Ativo = TRUE
+    ORDER BY s.IDSimulacao DESC
+    LIMIT 1;
+
+    SELECT COUNT(*) INTO v_corredores
+    FROM Corridor c
+    JOIN Simulacao s ON s.IDSimulacao = c.IDSimulacao
+    WHERE s.Ativo = TRUE AND c.Fechado = 0;
+
+    IF v_limite IS NOT NULL AND NEW.Som >= v_limite AND v_corredores > 0 THEN
+        INSERT INTO Mensagens (IDSimulacao, Hora, Sala, Sensor, Leitura, TipoAlerta, Msg, HoraEscrita)
+        SELECT s.IDSimulacao, NOW(), 0, '2', NEW.Som, 'Som', 'Som perto do limite', NOW()
+        FROM Simulacao s
+        WHERE s.Ativo = TRUE
+        ORDER BY s.IDSimulacao DESC
+        LIMIT 1;
+    END IF;
+END$$
+
+DELIMITER ;

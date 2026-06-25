@@ -1,0 +1,38 @@
+DELIMITER $$
+
+CREATE PROCEDURE Ler_Alertas(
+    IN p_LastId INT
+)
+BEGIN
+
+	-- 1. DECLARAÇÃO DE VARIÁVEIS
+    DECLARE v_IDSimulacao INT;
+    DECLARE v_CurrentId INT;
+    
+    -- 2. HANDLER PARA ERROS TÉCNICOS (Retorna 0)
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION 
+    BEGIN
+        SELECT 0 AS Result;
+    END;
+    
+    -- 3. VERIFICAR SE EXISTE UMA SIMULAÇÃO ATIVA
+    SELECT IDSimulacao INTO v_IDSimulacao 
+    FROM Simulacao 
+    WHERE Ativo = TRUE 
+    LIMIT 1;
+    
+    IF v_IDSimulacao IS NULL THEN
+        -- Retorna -1: Não há jogo a decorrer
+        SELECT -1 AS Result;
+    
+    ELSE
+		SELECT *
+        FROM Mensagens
+        WHERE ID > p_LastId AND IDSimulacao = v_IDSimulacao
+        ORDER BY ID ASC
+        LIMIT 1;
+    END IF;
+    
+END$$
+
+DELIMITER ;

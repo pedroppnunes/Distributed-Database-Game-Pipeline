@@ -1,0 +1,36 @@
+DELIMITER $$
+
+CREATE TRIGGER Alerta_Temperatura
+AFTER INSERT ON Temperatura
+FOR EACH ROW
+BEGIN
+    DECLARE v_thresholdSuperior DECIMAL(6,2);
+    DECLARE v_thresholdInferior DECIMAL(6,2);
+    DECLARE v_arcondicionado TINYINT;
+
+    SELECT
+        (sm.NormalTemperature + sm.TemperatureVarHighToleration - cj.alerta_temperatura_high),
+        (sm.NormalTemperature - sm.TemperatureVarLowToleration + cj.alerta_temperatura_low),
+        s.ArCondicionado
+    INTO v_thresholdSuperior, v_thresholdInferior, v_arcondicionado
+    FROM Simulacao s
+    JOIN SetupMaze sm ON sm.IDSimulacao = s.IDSimulacao
+    JOIN ConfigJogo cj ON cj.IDSimulacao = s.IDSimulacao
+    WHERE s.Ativo = TRUE
+    ORDER BY s.IDSimulacao DESC
+    LIMIT 1;
+
+    IF v_thresholdSuperior IS NOT NULL THEN
+        IF (NEW.Temperatura >= v_thresholdSuperior AND v_arcondicionado = 0)
+        OR (NEW.Temperatura <= v_thresholdInferior AND v_arcondicionado = 1) THEN
+            INSERT INTO Mensagens (IDSimulacao, Hora, Sala, Sensor, Leitura, TipoAlerta, Msg, HoraEscrita)
+            SELECT s.IDSimulacao, NOW(), 0, '1', NEW.Temperatura, 'Temperatura', 'Temperatura perto do limite', NOW()
+            FROM Simulacao s
+            WHERE s.Ativo = TRUE
+            ORDER BY s.IDSimulacao DESC
+            LIMIT 1;
+        END IF;
+    END IF;
+END$$
+
+DELIMITER ;

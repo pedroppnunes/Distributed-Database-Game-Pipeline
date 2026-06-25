@@ -1,0 +1,57 @@
+DELIMITER $$
+
+CREATE PROCEDURE Inserir_Temperatura(
+    IN p_MongoId INT,
+    IN p_Hora TIMESTAMP,
+    IN p_Temperatura DECIMAL(6,2)
+)
+BEGIN
+    -- 1. VARIÁVEIS PRIMEIRO
+    DECLARE v_IDSimulacao INT;
+    DECLARE v_ArCondicionado BOOLEAN;
+    DECLARE v_UltimaTemp DECIMAL(6,2);
+    DECLARE v_CountMongo INT;
+
+    -- 2. HANDLERS DEPOIS DAS VARIÁVEIS
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION 
+    BEGIN
+        -- Retorna 0 em caso de erro técnico/crítico
+        SELECT 0 AS Result;
+    END;
+
+    -- 3. LÓGICA DA PROCEDURE
+    
+    -- Verificar se o MongoID é nulo (Dado Inválido)
+    IF p_MongoId IS NULL THEN
+        SELECT -1 AS Result;
+
+    ELSE
+        -- Verificar se o MongoID já existe (Duplicado)
+        SELECT COUNT(*) INTO v_CountMongo FROM Temperatura WHERE MongoId = p_MongoId;
+        
+        IF v_CountMongo > 0 THEN
+            SELECT -2 AS Result;
+            
+        ELSE
+            -- Obter Simulação Ativa
+            SELECT IDSimulacao, ArCondicionado INTO v_IDSimulacao, v_ArCondicionado 
+            FROM Simulacao 
+            WHERE Ativo = TRUE 
+            LIMIT 1;
+
+            -- Validações:
+            IF v_IDSimulacao IS NULL THEN
+                SELECT -1 AS Result; -- Erro: Nenhuma simulação ativa
+            ELSEIF p_Hora > NOW() + INTERVAL 30 SECOND THEN
+                SELECT -4 AS Result; -- Erro: Data no futuro (mais de 5 min)
+            ELSE
+                -- Tentativa de Inserção
+                INSERT INTO Temperatura (IDSimulacao, Hora, Temperatura, MongoId)
+                VALUES (v_IDSimulacao, p_Hora, p_Temperatura, p_MongoId);
+                SELECT 1 AS Result;
+            END IF;
+        END IF;
+    END IF;
+END$$
+
+DELIMITER ;
